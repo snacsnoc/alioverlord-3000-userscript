@@ -32,6 +32,31 @@
     if (window.__alioverlord3000_loaded) return;
     window.__alioverlord3000_loaded = true;
 
+    // =========================================================================
+    // FEATURE TOGGLES
+    // Set any feature to `false` to disable it completely.
+    // =========================================================================
+    const FEATURES = {
+        // Force links to open in the same tab
+        preventNewTabs: true,
+        // Hide general search ads and sponsored banners
+        hideAds: true,
+        // Enable search result filters (bundle deals, low order count filtering, duplicates)
+        searchFilters: true,
+        // Show the filter UI control button on search pages
+        filterToggleButton: true,
+        // Display total price (price * qty + shipping) on product pages
+        totalPriceDisplay: true,
+        // Enable coupon collector tool on product pages
+        couponCollector: true,
+        // Skip standalone bundle deal landing pages
+        skipBundleDeals: true,
+        // Inject order exporter tool on order history pages
+        orderExporter: true,
+        // Auto-select the "Choice" checkbox on search pages
+        autoChoiceFilter: true,
+    };
+
     const BUNDLE_KEYWORDS = [
         'Bundle deals', 'Pack deals',
         'Packs de ofertas', 'Ofertas de paquete',
@@ -173,6 +198,7 @@
     }
 
     function preventNewTabs() {
+        if (!FEATURES.preventNewTabs) return;
         if (window.__ao3_newtab_fixed) return;
         window.__ao3_newtab_fixed = true;
         let pendingSameTabUrl = null;
@@ -295,6 +321,7 @@
     }
 
     function hideSearchAds() {
+        if (!FEATURES.hideAds) return;
         const cardList = document.getElementById('card-list');
         if (!cardList) return;
         const cards = cardList.querySelectorAll(PRODUCT_CARD_SELECTORS[0]);
@@ -405,6 +432,7 @@
     }
 
     function processSearchResults() {
+        if (!FEATURES.searchFilters) return;
         const cards = document.querySelectorAll(PRODUCT_CARD_SELECTORS.join(','));
         let hiddenBundles = 0, hiddenSponsored = 0;
         cards.forEach(card => {
@@ -431,6 +459,7 @@
     }
 
     function addFilterToggleButton() {
+        if (!FEATURES.filterToggleButton) return;
         if (!document.body || document.getElementById('aliexpress-filter-toggle')) return;
         const btn = document.createElement('button');
         btn.id = 'aliexpress-filter-toggle';
@@ -507,6 +536,7 @@
     }
 
     function setupTotalPrice() {
+        if (!FEATURES.totalPriceDisplay) return;
         log('PDP: initializing total price display');
 
         if (totalPriceElement && totalPriceElement.isConnected) {
@@ -562,6 +592,7 @@
     }
 
     function setupCouponCollector() {
+        if (!FEATURES.couponCollector) return;
         log('setupCouponCollector: starting...');
 
         if (document.getElementById('auto-coupon-btn')) {
@@ -636,6 +667,7 @@
     }
 
     function autoCollectCoupons() {
+        if (!FEATURES.couponCollector) return;
         log('PDP: autoCollectCoupons starting...');
 
         const couponBlock = document.querySelector('[class*="coupon-block--content"], [class*="coupon-block--wrap"]');
@@ -708,7 +740,8 @@
         setTimeout(() => notif.remove(), 3000);
     }
 
-function trySkipBundleDeals() {
+    function trySkipBundleDeals() {
+        if (!FEATURES.skipBundleDeals) return;
         const primaryId = extractPrimaryProductId(location.href);
         if (!primaryId) {
             log('trySkipBundleDeals: no productIds in URL, cannot redirect');
@@ -719,7 +752,40 @@ function trySkipBundleDeals() {
         location.replace(url);
     }
 
+    function selectChoiceFilter() {
+        if (!FEATURES.autoChoiceFilter) return;
+
+        const tryClick = () => {
+            const labels = document.querySelectorAll('label, [class*="filter-item"], [class*="checkbox"]');
+            for (const el of labels) {
+                if (el.dataset.choiceClicked) continue;
+                const text = (el.textContent || '').trim();
+
+                // Match exact "Choice" label
+                if (/^choice$/i.test(text)) {
+                    const input = el.querySelector('input[type="checkbox"]') || el;
+                    if (!input.checked) {
+                        el.dataset.choiceClicked = 'true';
+                        log('autoChoiceFilter: selected Choice filter');
+                        input.click();
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+
+        if (!tryClick()) {
+            let attempts = 0;
+            const timer = setInterval(() => {
+                attempts++;
+                if (tryClick() || attempts > 10) clearInterval(timer);
+            }, 500);
+        }
+    }
+
     function injectOrderExporter() {
+        if (!FEATURES.orderExporter) return;
         log('Injecting order exporter...');
         const script = document.createElement('script');
         script.textContent = `
@@ -1093,6 +1159,7 @@ function trySkipBundleDeals() {
     }, 300);
 
     function startSearchObserver() {
+        if (!FEATURES.searchFilters) return;
         if (searchObserver) return;
         const cardList = document.getElementById('card-list');
         if (!cardList) return;
@@ -1117,7 +1184,7 @@ function trySkipBundleDeals() {
         stopSearchObserver();
         cleanupFns.forEach(fn => fn());
         cleanupFns.length = 0;
-        
+
         if (totalPriceInterval) {
             clearInterval(totalPriceInterval);
             totalPriceInterval = null;
@@ -1138,6 +1205,7 @@ function trySkipBundleDeals() {
                 injectOrderExporter();
                 break;
             case 'search':
+                selectChoiceFilter();
                 addFilterToggleButton();
                 hideSearchAds();
                 processSearchResults();
